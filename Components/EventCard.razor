@@ -1,0 +1,104 @@
+<div class="card event-card h-100">
+    <div class="card-body d-flex flex-column">
+        @if (isEditing)
+        {
+            <EditForm Model="draft" OnValidSubmit="SaveAsync">
+                <DataAnnotationsValidator />
+
+                <div class="mb-2">
+                    <label class="form-label" for="@($"name-{Event.Id}")">Name</label>
+                    <input id="@($"name-{Event.Id}")" class="form-control" @bind="draft.Name" @bind:event="oninput" />
+                    <ValidationMessage For="() => draft.Name" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="@($"date-{Event.Id}")">Date</label>
+                    <InputDate id="@($"date-{Event.Id}")" class="form-control" @bind-Value="draft.Date" />
+                    <ValidationMessage For="() => draft.Date" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="@($"location-{Event.Id}")">Location</label>
+                    <input id="@($"location-{Event.Id}")" class="form-control" @bind="draft.Location" @bind:event="oninput" />
+                    <ValidationMessage For="() => draft.Location" />
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="@($"capacity-{Event.Id}")">Capacity</label>
+                    <InputNumber id="@($"capacity-{Event.Id}")" class="form-control" @bind-Value="draft.Capacity" />
+                    <ValidationMessage For="() => draft.Capacity" />
+                </div>
+
+                <p class="small text-muted mb-3">Preview: <strong>@draft.Name</strong> at @draft.Location</p>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="CancelEdit">Cancel</button>
+                </div>
+            </EditForm>
+        }
+        else
+        {
+            <div class="card-top">
+                <div class="date-chip">
+                    <span class="day">@Event.Date.Day</span>
+                    <span class="month">@Event.Date.ToString("MMM")</span>
+                </div>
+                <span class="location-chip">@Event.Location</span>
+            </div>
+            <h3 class="card-title">@Event.Name</h3>
+            <p class="card-text flex-grow-1">@Event.Description</p>
+            <div class="seats">
+                <div class="seats-bar"><span style="width: @SeatPercent%"></span></div>
+                <small>@RegisteredCount / @Event.Capacity seats taken</small>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn-pill btn-pill-sm" href="@($"events/{Event.Id}")">Details</a>
+                <a class="btn-pill btn-pill-sm btn-pill-blue @(IsFull ? "disabled" : "")" href="@($"events/{Event.Id}/register")" aria-disabled="@IsFull">
+                    @(IsFull ? "Full" : "Register")
+                </a>
+                <button type="button" class="btn-pill btn-pill-sm btn-pill-light" @onclick="StartEdit">Edit</button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Event Event { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback<Event> EventChanged { get; set; }
+
+    [Parameter]
+    public int RegisteredCount { get; set; }
+
+    private bool IsFull => RegisteredCount >= Event.Capacity;
+    private int SeatPercent => Event.Capacity == 0 ? 0 : Math.Min(100, RegisteredCount * 100 / Event.Capacity);
+    private bool isEditing;
+    private Event draft = new();
+
+    private void StartEdit()
+    {
+        draft = new Event
+        {
+            Id = Event.Id,
+            Name = Event.Name,
+            Date = Event.Date,
+            Location = Event.Location,
+            Description = Event.Description,
+            Capacity = Event.Capacity
+        };
+        isEditing = true;
+    }
+
+    private void CancelEdit() => isEditing = false;
+
+    private async Task SaveAsync()
+    {
+        Event.Name = draft.Name.Trim();
+        Event.Date = draft.Date;
+        Event.Location = draft.Location.Trim();
+        Event.Capacity = draft.Capacity;
+        isEditing = false;
+        await EventChanged.InvokeAsync(Event);
+    }
+}

@@ -1,0 +1,129 @@
+@page "/events/{Id:int}/register"
+@inject EventService EventService
+@inject AttendanceService AttendanceService
+@inject UserSessionService Session
+@inject NavigationManager Navigation
+
+<PageTitle>Register | EventEase</PageTitle>
+
+<div class="page-panel">
+    @if (currentEvent is null)
+    {
+        <div class="text-center py-5">
+            <h1>Event not found</h1>
+            <p role="alert">You can't register for an event that doesn't exist.</p>
+            <a class="btn-pill" href="">Back to events</a>
+        </div>
+    }
+    else if (isRegistered)
+    {
+        <div class="alert alert-success">
+            <h1 class="h4">You're registered!</h1>
+            <p class="mb-3">See you at <strong>@currentEvent.Name</strong> on @currentEvent.Date.ToString("dd MMM yyyy"). A confirmation was sent to @model.Email.</p>
+            <a class="btn-pill" href="attendance">View attendance</a>
+            <a class="btn-pill btn-pill-light" href="">Browse more events</a>
+        </div>
+    }
+    else
+    {
+        <h1>Register for @currentEvent.Name</h1>
+        <p class="text-muted">@currentEvent.Date.ToString("dddd, dd MMMM yyyy") &middot; @currentEvent.Location</p>
+
+        <div class="card shadow-sm form-card">
+            <div class="card-body">
+                <EditForm Model="model" OnValidSubmit="HandleValidSubmit">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="text-danger" />
+
+                    <div class="mb-3">
+                        <label for="fullName" class="form-label">Full name</label>
+                        <InputText id="fullName" class="form-control" @bind-Value="model.FullName" />
+                        <ValidationMessage For="() => model.FullName" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <InputText id="email" type="email" class="form-control" @bind-Value="model.Email" />
+                        <ValidationMessage For="() => model.Email" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="phone" class="form-label">Phone (optional)</label>
+                        <InputText id="phone" type="tel" class="form-control" @bind-Value="model.Phone" />
+                        <ValidationMessage For="() => model.Phone" />
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <InputCheckbox id="terms" class="form-check-input" @bind-Value="model.AcceptTerms" />
+                        <label for="terms" class="form-check-label">I agree to the event terms and conditions</label>
+                        <ValidationMessage For="() => model.AcceptTerms" />
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <p class="alert alert-danger" role="alert">@errorMessage</p>
+                    }
+
+                    <button type="submit" class="btn-pill btn-pill-blue" disabled="@isSubmitting">
+                        @(isSubmitting ? "Registering..." : "Complete registration")
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Event? currentEvent;
+    private Registration model = new();
+    private bool isRegistered;
+    private bool isSubmitting;
+    private string? errorMessage;
+
+    protected override void OnParametersSet()
+    {
+        currentEvent = EventService.GetById(Id);
+        model = new Registration
+        {
+            EventId = Id,
+            FullName = Session.UserName ?? string.Empty,
+            Email = Session.Email ?? string.Empty
+        };
+        isRegistered = false;
+        errorMessage = null;
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        if (currentEvent is null)
+        {
+            return;
+        }
+
+        isSubmitting = true;
+        errorMessage = null;
+        await Task.Delay(400);
+
+        model.FullName = model.FullName.Trim();
+        model.Email = model.Email.Trim();
+
+        if (AttendanceService.IsRegistered(currentEvent.Id, model.Email))
+        {
+            errorMessage = "This email is already registered for this event.";
+        }
+        else if (!AttendanceService.Register(model, currentEvent.Capacity))
+        {
+            errorMessage = "Sorry, this event is now full.";
+        }
+        else
+        {
+            Session.SignIn(model.FullName, model.Email);
+            isRegistered = true;
+        }
+
+        isSubmitting = false;
+    }
+}

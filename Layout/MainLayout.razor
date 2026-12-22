@@ -1,0 +1,23 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject UserSessionService Session
+
+<div class="page">
+    <NavMenu />
+
+    <main>
+        @Body
+    </main>
+
+    <footer class="site-footer">
+        <p>&copy; @DateTime.Today.Year EventEase &middot; Built with Blazor WebAssembly</p>
+    </footer>
+</div>
+
+@code {
+    protected override void OnInitialized() => Session.OnChange += Refresh;
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Session.OnChange -= Refresh;
+}

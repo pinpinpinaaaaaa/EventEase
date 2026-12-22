@@ -1,0 +1,102 @@
+@page "/attendance"
+@implements IDisposable
+@inject EventService EventService
+@inject AttendanceService AttendanceService
+
+<PageTitle>Attendance Tracker | EventEase</PageTitle>
+
+<div class="page-panel">
+    <h1>Attendance Tracker</h1>
+    <p class="text-muted">Pick an event to see who registered and check attendees in on the day.</p>
+
+    <div class="mb-4 attendance-select">
+        <label for="eventSelect" class="form-label">Event</label>
+        <InputSelect id="eventSelect" class="form-select" @bind-Value="selectedEventId">
+            @foreach (var item in events)
+            {
+                <option value="@item.Id">@item.Name (@item.Date.ToString("dd MMM"))</option>
+            }
+        </InputSelect>
+    </div>
+
+    @if (selectedEvent is not null)
+    {
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="stat-card"><span>Registered</span><strong>@registrations.Count</strong></div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card"><span>Checked in</span><strong>@AttendanceService.CheckedInCountFor(selectedEvent.Id)</strong></div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card"><span>Capacity</span><strong>@selectedEvent.Capacity</strong></div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="stat-card"><span>Seats left</span><strong>@(selectedEvent.Capacity - registrations.Count)</strong></div>
+            </div>
+        </div>
+
+        @if (registrations.Count == 0)
+        {
+            <p class="alert alert-secondary">
+                Nobody has registered yet. <a href="@($"events/{selectedEvent.Id}/register")">Register the first attendee</a>.
+            </p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Registered</th>
+                            <th scope="col">Status</th>
+                            <th scope="col"><span class="visually-hidden">Action</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <Virtualize Items="registrations" Context="person" SpacerElement="tr">
+                            <tr @key="person.Email">
+                                <td>@person.FullName</td>
+                                <td>@person.Email</td>
+                                <td>@person.RegisteredAt.ToString("dd MMM, HH:mm")</td>
+                                <td>
+                                    <span class="badge @(person.CheckedIn ? "bg-success" : "bg-secondary")">
+                                        @(person.CheckedIn ? "Checked in" : "Not yet")
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm @(person.CheckedIn ? "btn-outline-secondary" : "btn-success")"
+                                            @onclick="() => AttendanceService.ToggleCheckIn(person)">
+                                        @(person.CheckedIn ? "Undo" : "Check in")
+                                    </button>
+                                </td>
+                            </tr>
+                        </Virtualize>
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private IReadOnlyList<Event> events = [];
+    private int selectedEventId;
+    private Event? selectedEvent => events.FirstOrDefault(e => e.Id == selectedEventId);
+    private List<Registration> registrations => selectedEvent is null
+        ? []
+        : AttendanceService.GetFor(selectedEvent.Id).ToList();
+
+    protected override void OnInitialized()
+    {
+        events = EventService.GetAll();
+        selectedEventId = events.FirstOrDefault()?.Id ?? 0;
+        AttendanceService.OnChange += Refresh;
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => AttendanceService.OnChange -= Refresh;
+}

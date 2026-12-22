@@ -1,0 +1,123 @@
+@page "/"
+@page "/events"
+@implements IDisposable
+@inject EventService EventService
+@inject AttendanceService AttendanceService
+
+<PageTitle>EventEase | Plan it. Join it. Enjoy it.</PageTitle>
+
+<section class="hero">
+    <div class="cloud cloud-1" aria-hidden="true"></div>
+    <div class="cloud cloud-2" aria-hidden="true"></div>
+    <div class="cloud cloud-3" aria-hidden="true"></div>
+    <div class="sun" aria-hidden="true"></div>
+
+    <div class="hero-inner">
+        <p class="hero-kicker">corporate &amp; social events</p>
+        <h1 class="hero-title">Event<span>Ease</span></h1>
+        <p class="hero-sub">Jakarta | Bandung | Bali | Online</p>
+        <a class="btn-pill btn-pill-lg" href="#events">Find your event</a>
+
+        <dl class="hero-stats">
+            <div><dt>@events.Count</dt><dd>Events</dd></div>
+            <div><dt>@Cities</dt><dd>Cities</dd></div>
+            <div><dt>@TotalSeats.ToString("N0")</dt><dd>Seats</dd></div>
+            <div><dt>@TotalRegistered</dt><dd>Registered</dd></div>
+        </dl>
+    </div>
+
+    <svg class="skyline" viewBox="0 0 1440 260" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <path d="M1080 260 L1260 60 L1340 140 L1440 40 L1440 260 Z" fill="#7fb2e8" />
+        <path d="M1225 100 L1260 60 L1295 100 L1275 95 L1260 110 L1245 95 Z" fill="#fff" />
+        <path d="M0 200 Q180 150 360 190 T720 185 T1080 190 T1440 180 V260 H0 Z" fill="#a9cdf2" />
+        <g fill="#4f86c9">
+            <rect x="120" y="120" width="60" height="110" rx="4" />
+            <rect x="190" y="90" width="45" height="140" rx="4" />
+            <rect x="245" y="140" width="70" height="90" rx="4" />
+            <rect x="520" y="100" width="50" height="130" rx="4" />
+            <rect x="580" y="70" width="38" height="160" rx="4" />
+            <rect x="628" y="125" width="64" height="105" rx="4" />
+            <rect x="880" y="110" width="55" height="120" rx="4" />
+            <rect x="945" y="140" width="80" height="90" rx="4" />
+        </g>
+        <g fill="#2c5fa8">
+            <rect x="420" y="40" width="10" height="190" />
+            <path d="M405 70 h40 l-8 14 h-24 Z" />
+            <circle cx="425" cy="36" r="9" />
+            <rect x="760" y="130" width="90" height="100" rx="4" />
+            <rect x="1040" y="150" width="50" height="80" rx="4" />
+        </g>
+        <g fill="#dbeafe">
+            <rect x="130" y="135" width="10" height="10" /><rect x="155" y="135" width="10" height="10" />
+            <rect x="130" y="160" width="10" height="10" /><rect x="155" y="160" width="10" height="10" />
+            <rect x="200" y="105" width="8" height="12" /><rect x="218" y="105" width="8" height="12" />
+            <rect x="200" y="130" width="8" height="12" /><rect x="218" y="130" width="8" height="12" />
+            <rect x="590" y="85" width="7" height="12" /><rect x="605" y="85" width="7" height="12" />
+            <rect x="590" y="110" width="7" height="12" /><rect x="605" y="110" width="7" height="12" />
+            <rect x="775" y="145" width="14" height="10" /><rect x="800" y="145" width="14" height="10" /><rect x="825" y="145" width="14" height="10" />
+            <rect x="892" y="125" width="10" height="10" /><rect x="915" y="125" width="10" height="10" />
+        </g>
+        <g fill="#2f6b4f">
+            <path d="M60 230 l18 -50 l18 50 Z" /><path d="M345 230 l14 -40 l14 40 Z" />
+            <path d="M700 230 l16 -45 l16 45 Z" /><path d="M1120 230 l18 -50 l18 50 Z" />
+            <path d="M1380 230 l14 -40 l14 40 Z" />
+        </g>
+        <rect x="0" y="228" width="1440" height="32" fill="#eef5fd" />
+    </svg>
+</section>
+
+<section id="events" class="events-section">
+    <div class="section-head">
+        <div>
+            <h2>Upcoming events</h2>
+            <p>Browse what's coming up and save your seat in a few clicks.</p>
+        </div>
+        <div class="search-box">
+            <label for="search" class="visually-hidden">Search events</label>
+            <input id="search" class="form-control" placeholder="Search by name or location"
+                   @bind="searchTerm" @bind:event="oninput" />
+        </div>
+    </div>
+
+    @if (FilteredEvents.Count == 0)
+    {
+        <p class="empty-state">No events match "@searchTerm".</p>
+    }
+    else
+    {
+        <div class="row g-4">
+            @foreach (var item in FilteredEvents)
+            {
+                <div class="col-12 col-md-6 col-xl-3" @key="item.Id">
+                    <EventCard Event="item" EventChanged="HandleEventChanged" RegisteredCount="AttendanceService.CountFor(item.Id)" />
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private List<Event> events = [];
+    private string searchTerm = string.Empty;
+
+    private List<Event> FilteredEvents => string.IsNullOrWhiteSpace(searchTerm)
+        ? events
+        : events.Where(e => e.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)
+                         || e.Location.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    private int Cities => events.Select(e => e.Location).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+    private int TotalSeats => events.Sum(e => e.Capacity);
+    private int TotalRegistered => events.Sum(e => AttendanceService.CountFor(e.Id));
+
+    protected override void OnInitialized()
+    {
+        events = EventService.GetAll().ToList();
+        AttendanceService.OnChange += Refresh;
+    }
+
+    private void HandleEventChanged(Event updated) => events = EventService.GetAll().ToList();
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => AttendanceService.OnChange -= Refresh;
+}

@@ -1,0 +1,48 @@
+@implements IDisposable
+@inject UserSessionService Session
+
+<header class="topbar">
+    <a class="brand" href="">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="3" y="6" width="26" height="23" rx="6" fill="#1d5fd1" />
+            <rect x="3" y="6" width="26" height="8" rx="4" fill="#0f2f6b" />
+            <rect x="9" y="2" width="3" height="8" rx="1.5" fill="#0f2f6b" />
+            <rect x="20" y="2" width="3" height="8" rx="1.5" fill="#0f2f6b" />
+            <path d="M10 21l4 4 8-9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>event<strong>ease</strong></span>
+    </a>
+
+    <button class="menu-toggle" type="button" aria-expanded="@(!collapsed)" aria-controls="main-nav" @onclick="Toggle">
+        Menu
+    </button>
+
+    <nav id="main-nav" class="nav-links @(collapsed ? "" : "open")" @onclick="Close">
+        <NavLink href="" Match="NavLinkMatch.All">Events</NavLink>
+        <NavLink href="attendance">Attendance</NavLink>
+
+        @if (Session.IsLoggedIn)
+        {
+            <span class="session-chip">Hi, @Session.UserName</span>
+            <button type="button" class="btn-pill btn-pill-light" @onclick="Session.SignOut">Sign out</button>
+        }
+        else
+        {
+            <a class="btn-pill" href="#events">Register now</a>
+        }
+    </nav>
+</header>
+
+@code {
+    private bool collapsed = true;
+
+    private void Toggle() => collapsed = !collapsed;
+
+    private void Close() => collapsed = true;
+
+    protected override void OnInitialized() => Session.OnChange += Refresh;
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Session.OnChange -= Refresh;
+}

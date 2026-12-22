@@ -1,0 +1,57 @@
+@page "/events/{Id:int}"
+@inject EventService EventService
+@inject AttendanceService AttendanceService
+@inject NavigationManager Navigation
+
+<PageTitle>@(currentEvent?.Name ?? "Event not found") | EventEase</PageTitle>
+
+<div class="page-panel">
+    @if (currentEvent is null)
+    {
+        <div class="text-center py-5">
+            <h1>Event not found</h1>
+            <p role="alert">We couldn't find an event with ID @Id. It may have been removed.</p>
+            <button class="btn-pill" @onclick="BackToEvents">Back to events</button>
+        </div>
+    }
+    else
+    {
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="">Events</a></li>
+                <li class="breadcrumb-item active" aria-current="page">@currentEvent.Name</li>
+            </ol>
+        </nav>
+
+        <h1>@currentEvent.Name</h1>
+        <ul class="list-unstyled fs-5 mb-4">
+            <li><strong>Date:</strong> @currentEvent.Date.ToString("dddd, dd MMMM yyyy")</li>
+            <li><strong>Location:</strong> @currentEvent.Location</li>
+            <li><strong>Seats:</strong> @AttendanceService.CountFor(currentEvent.Id) / @currentEvent.Capacity registered</li>
+        </ul>
+        <p class="lead">@currentEvent.Description</p>
+
+        <div class="d-flex gap-2">
+            <a class="btn-pill btn-pill-blue @(IsFull ? "disabled" : "")" href="@($"events/{currentEvent.Id}/register")">
+                @(IsFull ? "Event is full" : "Register now")
+            </a>
+            <button class="btn-pill btn-pill-light" @onclick="BackToEvents">Back to events</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Event? currentEvent;
+
+    private bool IsFull => currentEvent is not null && AttendanceService.CountFor(currentEvent.Id) >= currentEvent.Capacity;
+
+    protected override void OnParametersSet()
+    {
+        currentEvent = EventService.GetById(Id);
+    }
+
+    private void BackToEvents() => Navigation.NavigateTo("");
+}
